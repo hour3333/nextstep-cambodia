@@ -490,6 +490,8 @@ describe("assistant rate limiting", () => {
     expect(clientIp(new Headers({ "x-real-ip": "1.1.1.1", "x-forwarded-for": "9.9.9.9" }))).toBe("1.1.1.1");
     // Without x-real-ip, only the proxy-appended (last) entry counts.
     expect(clientIp(new Headers({ "x-forwarded-for": "9.9.9.9, 2.2.2.2" }))).toBe("2.2.2.2");
+    // Cloudflare sets cf-connecting-ip itself.
+    expect(clientIp(new Headers({ "cf-connecting-ip": "3.3.3.3", "x-forwarded-for": "9.9.9.9" }))).toBe("3.3.3.3");
     expect(clientIp(new Headers())).toBe("local");
   });
 

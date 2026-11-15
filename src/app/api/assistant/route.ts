@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { getDataset } from "@/lib/data/repository";
 import { composeSearchAnswer, retrieve, uniqueSources } from "@/lib/assistant/retrieval";
-import { clientIp, createLimiter } from "@/lib/rate-limit";
+import { clientIp, createLimiter, overLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -12,11 +12,13 @@ const body = z.object({
   locale: z.enum(["km", "en"]).default("km"),
 });
 
-const WINDOW_MS = 5 * 60_000;
-/** 20 requests per IP per 5 minutes. */
-const ipLimited = createLimiter(20, WINDOW_MS);
-/** Cost guard: at most 200 paid model calls per instance per 5 minutes, whatever the IP; then search-only answers. */
-const aiLimited = createLimiter(200, WINDOW_MS);
+/**
+ * Limits. On Cloudflare Workers these use the rate-limit bindings in cloudflare.config.ts
+ * (ASSISTANT_IP_LIMIT: 5/min per IP; ASSISTANT_AI_LIMIT: 40 paid model calls/min in total, then
+ * search-only answers). Elsewhere the in-memory fallbacks below apply.
+ */
+const ipFallback = createLimiter(5, 60_000);
+const aiFallback = createLimiter(40, 60_000);
 
 const SYSTEM = `You are the NextStep Cambodia assistant, helping Cambodian Grade 12 students, Bac II graduates and parents.
 
@@ -29,7 +31,7 @@ Rules:
 - Do not print raw URLs; the interface shows the source links separately.`;
 
 export async function POST(req: NextRequest) {
-  if (ipLimited(clientIp(req.headers))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (await overLimit("ASSISTANT_IP_LIMIT", ipFallback, clientIp(req.headers))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
 
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
@@ -40,7 +42,7 @@ export async function POST(req: NextRequest) {
   const sections = retrieve(ds, question, locale);
   const sources = uniqueSources(sections).slice(0, 10);
 
-  if (!process.env.ANTHROPIC_API_KEY || aiLimited("all")) {
+  if (!process.env.ANTHROPIC_API_KEY || (await overLimit("ASSISTANT_AI_LIMIT", aiFallback, "all"))) {
     return NextResponse.json({ mode: "search", answer: composeSearchAnswer(sections), sources });
   }
 

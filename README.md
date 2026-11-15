@@ -114,11 +114,13 @@ cp .env.example .env.local          # fill in values (optional for a first look)
 ## 6. Run locally
 
 ```bash
-npm run dev          # http://localhost:3000
+npm run dev          # http://localhost:3000 (vinext on Vite, runs in workerd like production)
 npm test             # unit + database/RLS tests (Vitest + PGlite)
 npm run lint         # ESLint (flat config)
 npm run typecheck    # tsc --noEmit
-npm run build && npm start
+npm run build && npm start   # production build + local Worker preview
+npm run deploy       # build and deploy to Cloudflare Workers (needs `npx cf auth login` once)
+# The old Next.js toolchain still works: npm run dev:next / build:next / start:next
 npm run db:seed-sql  # regenerate supabase/seed.sql after editing src/lib/data/seed
 ```
 
@@ -141,16 +143,19 @@ npm run db:seed-sql  # regenerate supabase/seed.sql after editing src/lib/data/s
 - Admin UI is English-only; image upload is URL-based (add a direct upload widget).
 - Locale is cookie-based; add `/km` `/en` URL prefixes + `hreflang` if search-engine indexing of both languages matters.
 - Password reset / magic-link flows; email notifications for deadlines (Supabase cron or Edge Function).
-- Shared rate-limit store (e.g. Upstash) for `/api/assistant` — the current limiter is per server instance.
+- `/api/assistant` limits use Cloudflare's rate-limit bindings (`cloudflare.config.ts`), which are approximate (counted per Cloudflare location). For strict limits, put the site on a custom domain and add a WAF rate-limiting rule, or use a shared store.
 - Catalogue loading reads all public tables per request (cached 60 s); move filtering into SQL if the catalogue grows to thousands of rows.
 - Commit a Playwright e2e suite to CI (flows were verified in Chrome during development but the script is not in the repo), plus Lighthouse/axe audits.
 
-## 8. Deployment (Vercel)
+## 8. Deployment (Cloudflare Workers)
 
-1. Push the repository to GitHub and import it in Vercel (framework preset: Next.js).
-2. Add the environment variables from section 4 (Production + Preview).
-3. Set `NEXT_PUBLIC_SITE_URL` to the production domain and add `https://<domain>/auth/callback` to Supabase Auth redirect URLs.
-4. Deploy. After content changes made outside the admin UI, cached catalogue data refreshes within 60 seconds; admin edits revalidate immediately.
+The site runs on Cloudflare Workers through [vinext](https://github.com/cloudflare/vinext) (Next.js API on Vite). Live: https://nextstep-cambodia.my-portlio.workers.dev
+
+1. `npx cf auth login` once, then `npm run deploy`. Deploys are manual (pushing to GitHub does not deploy) unless you connect the repo under Workers & Pages → nextstep-cambodia → Settings → Builds.
+2. Worker name, assets and bindings live in `cloudflare.config.ts`; Vite setup in `vite.config.ts`. No response or data cache is configured, and images are served as-is.
+3. `NEXT_PUBLIC_SITE_URL` is a public build-time value in `.env.production` (committed). Change it there if you add a custom domain, and add `https://<domain>/auth/callback` to Supabase Auth redirect URLs.
+4. Secrets (`ANTHROPIC_API_KEY`, and the Supabase keys if accounts are turned on) go in Cloudflare: Workers & Pages → nextstep-cambodia → Settings → Variables and Secrets. Never commit them. `NEXT_PUBLIC_*` values are baked in at build time, so put the Supabase URL and anon key in `.env.production` and redeploy.
+5. After content changes made outside the admin UI, cached catalogue data refreshes within 60 seconds; admin edits revalidate immediately.
 
 Map tiles come from the public OpenStreetMap tile server, which is fine for low traffic; for production traffic use a tile provider that permits it (OSM tile usage policy).
 
