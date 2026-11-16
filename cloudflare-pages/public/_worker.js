@@ -1,6 +1,8 @@
 // Pages "advanced mode" worker: forward every request to the app Worker (service binding APP).
-export default {
+const proxy = {
   fetch(request, env) {
     return env.APP.fetch(request);
   },
 };
+
+export default proxy;
