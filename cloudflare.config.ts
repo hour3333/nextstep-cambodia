@@ -5,6 +5,9 @@ export default defineConfig({
     name: "nextstep-cambodia",
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-11-15",
+    // Public address is https://nextstep-kh.pages.dev (cloudflare-pages/ forwards to this Worker via a
+    // service binding), so the *.workers.dev address is turned off to avoid a duplicate copy of the site.
+    workersDev: false,
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",

@@ -149,9 +149,11 @@ npm run db:seed-sql  # regenerate supabase/seed.sql after editing src/lib/data/s
 
 ## 8. Deployment (Cloudflare Workers)
 
-The site runs on Cloudflare Workers through [vinext](https://github.com/cloudflare/vinext) (Next.js API on Vite). Live: https://nextstep-cambodia.my-portlio.workers.dev
+The site runs on Cloudflare Workers through [vinext](https://github.com/cloudflare/vinext) (Next.js API on Vite). Live: **https://nextstep-kh.pages.dev**
 
-1. `npx cf auth login` once, then `npm run deploy`. Deploys are manual (pushing to GitHub does not deploy) unless you connect the repo under Workers & Pages → nextstep-cambodia → Settings → Builds.
+How the address works: `cloudflare-pages/` is a tiny Cloudflare Pages project (`nextstep-kh`) whose `_worker.js` forwards every request to the app Worker `nextstep-cambodia` through a service binding. The Worker's own `*.workers.dev` address is turned off (`workersDev: false`). The Pages project rarely needs redeploying; if it does, run `npx wrangler pages deploy --branch main` from inside `cloudflare-pages/` (Wrangler refuses to run in the project root because of vinext's `.cloudflare/` output).
+
+1. `npx cf auth login` once, then `npm run deploy` (redeploys the app Worker, which is what you need after any code or data change). Deploys are manual (pushing to GitHub does not deploy) unless you connect the repo under Workers & Pages → nextstep-cambodia → Settings → Builds.
 2. Worker name, assets and bindings live in `cloudflare.config.ts`; Vite setup in `vite.config.ts`. No response or data cache is configured, and images are served as-is.
 3. `NEXT_PUBLIC_SITE_URL` is a public build-time value in `.env.production` (committed). Change it there if you add a custom domain, and add `https://<domain>/auth/callback` to Supabase Auth redirect URLs.
 4. Secrets (`ANTHROPIC_API_KEY`, and the Supabase keys if accounts are turned on) go in Cloudflare: Workers & Pages → nextstep-cambodia → Settings → Variables and Secrets. Never commit them. `NEXT_PUBLIC_*` values are baked in at build time, so put the Supabase URL and anon key in `.env.production` and redeploy.

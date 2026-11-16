@@ -1,0 +1,11 @@
+# Cloudflare Pages front door for https://nextstep-kh.pages.dev
+# The app itself is the "nextstep-cambodia" Worker (see ../cloudflare.config.ts, deployed with `npm run deploy`).
+# Every request is passed unchanged to that Worker through a service binding (internal, no public hop),
+# so the original Host and Cloudflare's cf-connecting-ip header reach the app as-is.
+name = "nextstep-kh"
+pages_build_output_dir = "./public"
+compatibility_date = "2026-11-15"
+
+[[services]]
+binding = "APP"
+service = "nextstep-cambodia"
